@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Dosti Ledger – Hisab Barabar: Offline-first mobile expense sharing app with exact rupee splitting and local JSON backup." />
+  <meta name="theme-color" content="#0D9488" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dosti" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <title>Dosti Ledger – Hisab Barabar</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <img src="./icons/icon-192.png" alt="Dosti Ledger logo" class="brand-logo-img" width="38" height="38" />
+        <div>
+          <h1 class="brand-title">Dosti Ledger</h1>
+          <p class="brand-subtitle">Hisab Barabar</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="installHeaderBtn" class="chip-btn install-chip hidden" type="button" aria-label="Install Dosti Ledger app">
+          <span aria-hidden="true">📲</span> Install
+        </button>
+        <button id="activeUserBtn" class="chip-btn" type="button" aria-label="Change active person" title="Change viewing perspective">
+          <span class="chip-dot" id="activeUserDot"></span>
+          <span id="activeUserLabel">Aarav</span>
+        </button>
+        <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle dark or light theme" title="Toggle theme">
+          <span id="themeIcon" aria-hidden="true">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- PWA Update Available Banner -->
+    <div id="updateBanner" class="update-banner hidden" role="status">
+      <span class="notice-text">New version of Dosti Ledger is ready.</span>
+      <button id="applyUpdateBtn" class="btn btn-primary btn-sm" type="button">Update</button>
+    </div>
+
+    <!-- Local Storage Banner (dismissible) -->
+    <div id="localNoticeBanner" class="notice-banner" role="status">
+      <span class="notice-icon" aria-hidden="true">💾</span>
+      <span class="notice-text">Stored locally on this device only. Clearing browser data deletes records — export a JSON backup in Settings.</span>
+      <button id="dismissNoticeBtn" class="notice-close" type="button" aria-label="Dismiss notice">✕</button>
+    </div>
+
+    <!-- Main Scrollable Content -->
+    <main class="app-main" id="appMain">
+      <!-- DASHBOARD VIEW -->
+      <section id="view-dashboard" class="view active" aria-label="Dashboard">
+        <div class="hero-card">
+          <div class="hero-top">
+            <div>
+              <p class="hero-label">Total Group Spend</p>
+              <p class="hero-amount" id="dashTotalSpend">₹0.00</p>
+            </div>
+            <div class="hero-badge" id="dashTxnCount">0 expenses</div>
+          </div>
+          <div class="hero-divider"></div>
+          <div class="hero-bottom">
+            <div>
+              <p class="hero-sublabel" id="dashNetLabel">Your net position</p>
+              <p class="hero-net" id="dashNetAmount">All settled up</p>
+            </div>
+            <div class="hero-quick-btns">
+              <button type="button" class="btn btn-light-solid btn-sm" id="quickAddExpenseBtn">+ Expense</button>
+              <button type="button" class="btn btn-light-outline btn-sm" id="quickSettleBtn">Settle Up</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card who-pays-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title wpw-heading">WHO PAYS WHOM?</h2>
+              <p class="muted-text">Minimum settlements to clear all balances</p>
+            </div>
+            <button type="button" class="link-btn" id="manageMembersQuickBtn">Edit Names</button>
+          </div>
+          <div id="memberBalancesStrip" class="balance-summary-grid" aria-label="Member net balances"></div>
+          <div class="wpw-divider"></div>
+          <div class="card-header wpw-subheader">
+            <span class="wpw-sublabel">Pending Settlements</span>
+            <span class="pill-count" id="settlementCount">0 pending</span>
+          </div>
+          <div id="debtsList" class="stack-list"></div>
+          <div id="settledTransfersSection" class="settled-section hidden">
+            <div class="card-header wpw-subheader">
+              <span class="wpw-sublabel">Recently Settled</span>
+              <span class="status-badge settled">Settled</span>
+            </div>
+            <div id="settledTransfersList" class="stack-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Individual Contributions</h2>
+            <span class="muted-text">Paid vs Fair Share</span>
+          </div>
+          <div id="contributionsList" class="stack-list"></div>
+        </div>
+
+        <div class="card share-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Share &amp; Export</h2>
+              <p class="muted-text">Share Hisab on WhatsApp or download reports</p>
+            </div>
+            <span class="pill-count">Offline Ready</span>
+          </div>
+          <button type="button" id="shareWhatsAppBtn" class="btn btn-whatsapp btn-full">
+            <span aria-hidden="true">💬</span> Share on WhatsApp
+          </button>
+          <div class="share-grid">
+            <button type="button" id="downloadPdfBtn" class="btn btn-secondary">
+              <span aria-hidden="true">📄</span> Download PDF
+            </button>
+            <button type="button" id="downloadCsvBtn" class="btn btn-secondary">
+              <span aria-hidden="true">📊</span> Download CSV
+            </button>
+            <button type="button" id="dashExportJsonBtn" class="btn btn-secondary">
+              <span aria-hidden="true">⬇️</span> Export JSON
+            </button>
+            <button type="button" id="dashImportJsonBtn" class="btn btn-secondary">
+              <span aria-hidden="true">⬆️</span> Import JSON
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Recent Activity</h2>
+            <button type="button" class="link-btn" id="viewAllActivityBtn">See all</button>
+          </div>
+          <div id="recentActivityList" class="stack-list"></div>
+        </div>
+      </section>
+
+      <!-- ACTIVITY / HISTORY VIEW -->
+      <section id="view-activity" class="view" aria-label="Transaction History">
+        <div class="card filter-card">
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input type="search" id="searchInput" class="input search-input" placeholder="Search title, payer, notes, category..." autocomplete="off" />
+          </div>
+          <div class="filter-row">
+            <select id="filterType" class="select" aria-label="Filter by type">
+              <option value="all">All Types</option>
+              <option value="expense">Expenses</option>
+              <option value="settlement">Repayments</option>
+            </select>
+            <select id="filterCategory" class="select" aria-label="Filter by category">
+              <option value="all">All Categories</option>
+            </select>
+          </div>
+          <div class="filter-row">
+            <select id="filterMonth" class="select" aria-label="Filter by month">
+              <option value="all">All Months</option>
+            </select>
+            <select id="filterPayer" class="select" aria-label="Filter by payer">
+              <option value="all">All People</option>
+            </select>
+          </div>
+          <div class="filter-meta">
+            <span id="filteredSummaryText" class="muted-text">Showing 0 transactions</span>
+            <button type="button" id="clearFiltersBtn" class="link-btn hidden">Clear filters</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div id="activityList" class="stack-list"></div>
+        </div>
+      </section>
+
+      <!-- SUMMARY VIEW -->
+      <section id="view-summary" class="view" aria-label="Monthly and Category Summary">
+        <div class="card filter-card">
+          <div class="card-header no-margin">
+            <h2 class="card-title">Spending Analytics</h2>
+            <select id="summaryMonthSelect" class="select select-compact" aria-label="Select month for summary">
+              <option value="all">All Months</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <p class="kpi-label">Total Spent</p>
+            <p class="kpi-value" id="sumTotalSpent">₹0.00</p>
+          </div>
+          <div class="kpi-card">
+            <p class="kpi-label">Avg Expense</p>
+            <p class="kpi-value" id="sumAvgExpense">₹0.00</p>
+          </div>
+          <div class="kpi-card">
+            <p class="kpi-label">Repayments</p>
+            <p class="kpi-value positive-text" id="sumTotalSettled">₹0.00</p>
+          </div>
+          <div class="kpi-card">
+            <p class="kpi-label">Transactions</p>
+            <p class="kpi-value" id="sumTxnCount">0</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Category-wise Breakdown</h2>
+            <span class="muted-text" id="sumCatPeriod">All time</span>
+          </div>
+          <div id="categoryChartWrap" class="chart-wrap"></div>
+          <div id="categoryBreakdownList" class="stack-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Monthly Trend</h2>
+            <span class="muted-text">Expenses only</span>
+          </div>
+          <div id="monthlyChartWrap" class="bar-chart-wrap"></div>
+          <div id="monthlyBreakdownList" class="stack-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Group Ledger Snapshot</h2>
+            <span class="muted-text">All-time net balances</span>
+          </div>
+          <div id="summaryMemberList" class="stack-list"></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section id="view-settings" class="view" aria-label="Settings and Backup">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Group Members</h2>
+            <span class="muted-text" id="memberCountLabel">0 friends</span>
+          </div>
+          <div id="membersManageList" class="stack-list"></div>
+          <form id="addMemberForm" class="inline-form">
+            <input type="text" id="newMemberName" class="input" placeholder="Add friend's name" maxlength="28" required />
+            <button type="submit" class="btn btn-primary btn-sm">Add</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Appearance & Perspective</h2>
+          </div>
+          <div class="setting-row">
+            <div>
+              <p class="setting-title">Color Theme</p>
+              <p class="setting-desc">Switch between light and dark mode</p>
+            </div>
+            <button type="button" id="settingsThemeBtn" class="btn btn-secondary btn-sm">Switch to Dark</button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <p class="setting-title">Viewing As</p>
+              <p class="setting-desc">Highlights balances from this person's view</p>
+            </div>
+            <select id="settingsActiveUserSelect" class="select select-compact" aria-label="Select active person"></select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Backup & Restore (JSON)</h2>
+            <span class="badge-v1">v1 Local</span>
+          </div>
+          <p class="warning-box">
+            <strong>Important:</strong> All data is saved exclusively in this browser's LocalStorage on this device. Each phone keeps its own independent dataset with zero cloud sync. Clearing browser data or switching phones will remove records unless you export a JSON backup.
+          </p>
+          <div class="action-grid">
+            <button type="button" id="exportJsonBtn" class="btn btn-primary">
+              <span aria-hidden="true">⬇️</span> Export JSON Backup
+            </button>
+            <button type="button" id="importJsonBtn" class="btn btn-secondary">
+              <span aria-hidden="true">⬆️</span> Import JSON Backup
+            </button>
+            <input type="file" id="importJsonFile" accept="application/json,.json" class="hidden" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Data Management</h2>
+          </div>
+          <div class="action-grid">
+            <button type="button" id="loadSampleBtn" class="btn btn-secondary">Load Sample Data</button>
+            <button type="button" id="resetDataBtn" class="btn btn-danger">Reset All Data</button>
+          </div>
+        </div>
+
+        <div class="card" id="pwaInstallCard">
+          <div class="card-header">
+            <h2 class="card-title">Install as Mobile App (PWA)</h2>
+            <span class="badge-v1" id="pwaStatusBadge">Ready</span>
+          </div>
+          <p class="muted-text" style="margin-bottom:10px;" id="pwaInstallDesc">
+            Install Dosti Ledger on your home screen for a fast, full-screen offline experience. Installing preserves your existing LocalStorage data.
+          </p>
+          <button type="button" id="installAppBtn" class="btn btn-primary btn-full">
+            <span aria-hidden="true">📲</span> Install Dosti Ledger
+          </button>
+        </div>
+
+        <div class="card about-card">
+          <h2 class="card-title">About Dosti Ledger</h2>
+          <p class="muted-text">Version 1.0 PWA • Pure HTML5, CSS3, Vanilla JS & LocalStorage.</p>
+          <p class="muted-text">Built with a modular storage adapter so Firebase Auth and cloud sync can plug into Version 2 without rebuilding the UI.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button type="button" class="nav-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/>
+        </svg>
+        <span>Home</span>
+      </button>
+      <button type="button" class="nav-item" data-view="activity">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+        </svg>
+        <span>Activity</span>
+      </button>
+      <button type="button" class="nav-fab" id="openAddModalBtn" aria-label="Add expense or repayment">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+      </button>
+      <button type="button" class="nav-item" data-view="summary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 20V10M12 20V4M6 20v-6"/>
+        </svg>
+        <span>Summary</span>
+      </button>
+      <button type="button" class="nav-item" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ADD / EDIT TRANSACTION MODAL -->
+  <div id="txModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="txModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2 id="txModalTitle" class="modal-title">Add Transaction</h2>
+        <button type="button" id="closeTxModalBtn" class="icon-btn" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="segmented-control" role="tablist" aria-label="Transaction type">
+        <button type="button" class="seg-btn active" data-tx-type="expense" id="segExpenseBtn">Expense</button>
+        <button type="button" class="seg-btn" data-tx-type="settlement" id="segSettlementBtn">Repayment</button>
+      </div>
+
+      <form id="txForm" class="tx-form" novalidate>
+        <input type="hidden" id="txEditId" />
+
+        <!-- Shared Amount & Date -->
+        <div class="amount-hero">
+          <span class="amount-currency">₹</span>
+          <input type="number" id="txAmount" class="amount-input" placeholder="0.00" min="0.01" step="0.01" inputmode="decimal" required />
+        </div>
+
+        <!-- EXPENSE FIELDS -->
+        <div id="expenseFields">
+          <div class="form-group">
+            <label for="txTitle" class="label">Description / Title</label>
+            <input type="text" id="txTitle" class="input" placeholder="e.g. Dinner, Cab, Groceries" maxlength="80" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="txCategory" class="label">Category</label>
+              <select id="txCategory" class="select"></select>
+            </div>
+            <div class="form-group">
+              <label for="txDate" class="label">Date</label>
+              <input type="date" id="txDate" class="input" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="txPayer" class="label">Paid by</label>
+            <select id="txPayer" class="select"></select>
+          </div>
+
+          <div class="form-group">
+            <div class="label-row">
+              <label class="label">Split method</label>
+              <span id="splitStatusBadge" class="split-status ok">Balanced</span>
+            </div>
+            <div class="split-tabs">
+              <button type="button" class="split-tab active" data-split="equal">Equal</button>
+              <button type="button" class="split-tab" data-split="percentage">Percentage (%)</button>
+              <button type="button" class="split-tab" data-split="custom">Custom (₹)</button>
+            </div>
+            <div id="splitParticipantsWrap" class="split-list"></div>
+          </div>
+        </div>
+
+        <!-- SETTLEMENT / REPAYMENT FIELDS -->
+        <div id="settlementFields" class="hidden">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="settleFrom" class="label">Who paid</label>
+              <select id="settleFrom" class="select"></select>
+            </div>
+            <div class="form-group">
+              <label for="settleTo" class="label">Paid to</label>
+              <select id="settleTo" class="select"></select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="settleDate" class="label">Date</label>
+            <input type="date" id="settleDate" class="input" />
+          </div>
+          <div class="form-group">
+            <label for="settleTitle" class="label">Reference / Note (optional)</label>
+            <input type="text" id="settleTitle" class="input" placeholder="e.g. UPI GPay settlement" maxlength="80" />
+          </div>
+        </div>
+
+        <div class="form-group" id="notesGroup">
+          <label for="txNotes" class="label">Notes (optional)</label>
+          <input type="text" id="txNotes" class="input" placeholder="Add a short note" maxlength="120" />
+        </div>
+
+        <p id="txFormError" class="form-error hidden" role="alert"></p>
+
+        <div class="modal-footer">
+          <button type="button" id="cancelTxBtn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" id="saveTxBtn" class="btn btn-primary">Save Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- WHATSAPP / SHARE HISAB PREVIEW MODAL -->
+  <div id="shareModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2 id="shareModalTitle" class="modal-title">Share Hisab Report</h2>
+        <button type="button" id="closeShareModalBtn" class="icon-btn" aria-label="Close share modal">✕</button>
+      </div>
+      <p class="muted-text" style="margin-bottom:8px;">Preview your formatted summary before sending on WhatsApp or copying it.</p>
+      <textarea id="sharePreviewText" class="share-textarea" readonly aria-label="WhatsApp Hisab report preview"></textarea>
+      <div class="modal-footer share-modal-actions">
+        <button type="button" id="copyShareTextBtn" class="btn btn-secondary">
+          <span aria-hidden="true">📋</span> Copy Text
+        </button>
+        <button type="button" id="confirmWhatsAppShareBtn" class="btn btn-whatsapp">
+          <span aria-hidden="true">💬</span> Open WhatsApp
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT MEMBER NAME MODAL -->
+  <div id="editMemberModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editMemberTitle">
+    <div class="modal-dialog">
+      <h3 id="editMemberTitle" class="modal-title">Edit Member Name</h3>
+      <p class="modal-body-text">Renaming updates this person across all past expenses, balances, and settlements.</p>
+      <form id="editMemberForm">
+        <input type="hidden" id="editMemberId" />
+        <div class="form-group">
+          <label for="editMemberNameInput" class="label">Member Name</label>
+          <input type="text" id="editMemberNameInput" class="input" maxlength="28" placeholder="Enter name" required />
+        </div>
+        <p id="editMemberError" class="form-error hidden" role="alert"></p>
+        <div class="modal-footer">
+          <button type="button" id="cancelEditMemberBtn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Name</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CONFIRMATION MODAL -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-dialog">
+      <h3 id="confirmTitle" class="modal-title">Confirm Action</h3>
+      <p id="confirmMessage" class="modal-body-text">Are you sure?</p>
+      <div class="modal-footer">
+        <button type="button" id="confirmCancelBtn" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="confirmAcceptBtn" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./storage.js"></script>
+  <script src="./calculations.js"></script>
+  <script src="./exports.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
